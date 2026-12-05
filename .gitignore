@@ -1,0 +1,6 @@
+.env
+data/
+recordings/
+node_modules/
+*.log
+.DS_Store

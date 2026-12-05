@@ -1,0 +1,46 @@
+[
+  {
+    "id": "C01",
+    "name": "C 01",
+    "model": "Calçada",
+    "ip": "192.168.33.198",
+    "recordStream": "stream1",
+    "previewStream": "stream2",
+    "resolution": "2560 × 1440",
+    "fps": 15,
+    "enabled": true
+  },
+  {
+    "id": "C02",
+    "name": "C 02",
+    "model": "Calçada",
+    "ip": "192.168.0.102",
+    "recordStream": "stream1",
+    "previewStream": "stream2",
+    "resolution": "2560 × 1440",
+    "fps": 15,
+    "enabled": true
+  },
+  {
+    "id": "C03",
+    "name": "C 03",
+    "model": "Garagem",
+    "ip": "192.168.33.199",
+    "recordStream": "stream1",
+    "previewStream": "stream2",
+    "resolution": "1920 × 1080",
+    "fps": 15,
+    "enabled": true
+  },
+  {
+    "id": "C04",
+    "name": "C 04",
+    "model": "Corredor",
+    "ip": "192.168.33.186",
+    "recordStream": "stream1",
+    "previewStream": "stream2",
+    "resolution": "1920 × 1080",
+    "fps": 15,
+    "enabled": true
+  }
+]

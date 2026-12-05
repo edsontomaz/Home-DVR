@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#091425">
+  <title>Home DVR — Central de Câmeras</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#" aria-label="Home DVR"><span class="brand-mark">⌂</span><strong>Home DVR</strong></a>
+    <nav>
+      <button class="nav active" data-view="cameras">▣ <span>Câmeras</span></button>
+      <button class="nav" data-view="recordings">▤ <span>Gravações</span></button>
+      <button class="nav" data-view="drive">☁ <span>Google Drive</span></button>
+      <button class="nav" data-view="settings">⚙ <span>Configurações</span></button>
+    </nav>
+    <div class="pi-mini"><span class="pulse"></span><div><strong>Raspberry Pi</strong><small id="piMini">Carregando…</small></div></div>
+  </aside>
+
+  <main>
+    <header>
+      <div><p class="eyebrow">MONITORAMENTO RESIDENCIAL</p><h1>Central de Câmeras</h1></div>
+      <div class="header-actions"><time id="clock"></time><span class="online"><i></i>Sistema online</span></div>
+    </header>
+
+    <section id="camerasView" class="view active">
+      <div class="camera-grid" id="cameraGrid"></div>
+      <section class="timeline panel">
+        <div class="panel-title"><div><span class="icon">▤</span><strong id="timelineTitle">Linha do tempo · Todas</strong></div><button type="button" id="timelineAllBtn" class="zoom-btn" style="display:none">Ver todas</button><span class="legend"><i></i>Atividade detectada</span><div class="zoom-group" id="timelineZoom"><button type="button" class="zoom-btn active" data-zoom="1">24h</button><button type="button" class="zoom-btn" data-zoom="4">6h</button><button type="button" class="zoom-btn" data-zoom="24">1h</button></div><input type="date" id="timelineDate" class="date-chip" title="Selecionar data"></div>
+        <div class="timeline-scroll" id="timelineScroll">
+          <div class="timeline-track" id="timelineTrack">
+            <div class="timebar"><div class="events" id="timelineEvents"></div><div class="now" id="timelineNow"></div></div>
+            <div class="hours" id="timelineHours"></div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section id="recordingsView" class="view">
+      <div class="section-heading"><div><p class="eyebrow">ARQUIVOS</p><h2>Gravações</h2></div><div class="filters"><input id="recordingSearch" placeholder="Buscar câmera ou arquivo"><button id="refreshRecordings">Atualizar</button></div></div>
+      <div class="recordings-panels">
+        <div>
+          <h3 class="sub-heading">Gravações Locais</h3>
+          <div id="recordingsList" class="recordings-list panel"></div>
+        </div>
+        <div>
+          <h3 class="sub-heading">Gravações no Google Drive</h3>
+          <div id="driveRecordingsList" class="recordings-list panel"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="driveView" class="view"><div class="empty-state panel"><span>☁</span><h2>Google Drive</h2><p>Envie gravações protegidas para sua pasta pessoal usando o rclone.</p><div id="driveState" class="status-pill">Verificando configuração…</div></div></section>
+    <section id="settingsView" class="view">
+      <div class="settings-grid">
+        <article class="panel"><h2>Gravação</h2><p>Segmentos de 15 minutos, retenção automática e cópia H.264 sem recodificação.</p><button id="startAll">Iniciar todas</button><button class="secondary" id="stopAll">Parar todas</button></article>
+        <article class="panel"><h2>Primeiros passos</h2><ol><li>Copie <code>.env.example</code> para <code>.env</code>.</li><li>Informe usuário e senha da Conta da Câmera.</li><li>Configure os IPs abaixo ou em <code>config/cameras.json</code>.</li><li>Altere <code>DEMO_MODE=false</code>.</li></ol></article>
+        <article class="panel cameras-config-panel">
+          <div class="cameras-config-head">
+            <div><h2>Configuração de Câmeras</h2><p>Adicione, edite ou desative câmeras sem editar o <code>cameras.json</code> manualmente.</p></div>
+            <div><button id="addCameraBtn" class="secondary">+ Adicionar câmera</button> <button id="saveCamerasBtn">Salvar câmeras</button></div>
+          </div>
+          <div id="camerasConfigList" class="cameras-config-list"></div>
+        </article>
+      </div>
+    </section>
+
+    <aside class="status-column">
+      <article class="status-card"><div class="status-head"><span>▰</span><h3>Armazenamento local</h3></div><strong class="metric" id="diskUsage">—</strong><div class="progress"><i id="diskBar"></i></div><small id="diskFree">Calculando…</small></article>
+      <article class="status-card"><div class="status-head"><span>☁</span><h3>Google Drive</h3></div><strong class="success" id="driveLabel">Verificando…</strong><small id="driveUsage">Calculando…</small></article>
+      <article class="status-card"><div class="status-head"><span>▦</span><h3>Raspberry Pi</h3></div><div class="metrics"><span>CPU <b id="cpu">—</b></span><span>RAM <b id="ram">—</b></span><span>TEMP <b id="temp">—</b></span></div></article>
+      <article class="status-card camera-count"><span>▣</span><strong id="cameraCount">0/4 câmeras online</strong></article>
+    </aside>
+  </main>
+  <div id="videoModal" class="video-modal" aria-hidden="true">
+    <div class="video-modal-box">
+      <div class="video-modal-head"><strong id="videoTitle">Gravação</strong><button id="closeVideo" class="icon-btn" title="Fechar (Esc)">✕</button></div>
+      <video id="videoPlayer" controls autoplay playsinline></video>
+    </div>
+  </div>
+  <div id="toast" role="status"></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

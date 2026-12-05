@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Home DVR: testar", "type": "shell", "command": "npm test", "group": "test", "problemMatcher": [] },
+    { "label": "Home DVR: verificar", "type": "shell", "command": "npm run check", "group": "build", "problemMatcher": [] }
+  ]
+}

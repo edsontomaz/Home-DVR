@@ -1,0 +1,16 @@
+[Unit]
+Description=Home DVR Tapo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/home-dvr
+ExecStart=/usr/bin/node /opt/home-dvr/src/server.js
+Restart=always
+RestartSec=5
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

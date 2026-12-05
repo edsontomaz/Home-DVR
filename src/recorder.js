@@ -15,11 +15,20 @@ export class RecorderManager {
     this.cameras = cameras;
   }
 
+  credentials(camera) {
+    const user = process.env[camera.userEnv || 'CAMERA_USER'] || this.settings.user;
+    const password = process.env[camera.passwordEnv || 'CAMERA_PASSWORD'] || this.settings.password;
+    return { user, password };
+  }
+
   rtsp(camera, stream) {
-    const auth = this.settings.user
-      ? `${safeCredentials(this.settings.user)}:${safeCredentials(this.settings.password)}@`
-      : '';
-    return `rtsp://${auth}${camera.ip}:554/${stream}`;
+    const { user, password } = this.credentials(camera);
+    const auth = user ? `${safeCredentials(user)}:${safeCredentials(password)}@` : '';
+    const raw = String(stream || '').trim();
+    if (/^rtsp:\/\//i.test(raw)) return raw.replace(/^rtsp:\/\//i, `rtsp://${auth}`);
+    const port = camera.rtspPort || 554;
+    const streamPath = raw.replace(/^\/+/, '');
+    return `rtsp://${auth}${camera.ip}:${port}/${streamPath}`;
   }
 
   start(cameraId) {
@@ -28,8 +37,12 @@ export class RecorderManager {
     if (processes.has(camera.id)) return this.state(camera.id);
     if (this.settings.demo) return { id: camera.id, recording: true, demo: true };
 
-    if (!this.settings.user || !this.settings.password) {
-      throw new Error('Configure CAMERA_USER e CAMERA_PASSWORD no arquivo .env.');
+    const { user, password } = this.credentials(camera);
+    if (!user || !password) {
+      throw new Error(`Configure as credenciais da câmera ${camera.name} no arquivo .env.`);
+    }
+    if (!camera.recordStream) {
+      throw new Error(`Configure recordStream da câmera ${camera.name} em config/cameras.json.`);
     }
 
     const cameraDir = path.join(this.settings.recordingsDir, camera.id);

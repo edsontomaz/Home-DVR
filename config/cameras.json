@@ -30,6 +30,7 @@
     "previewStream": "stream2",
     "resolution": "1920 × 1080",
     "fps": 15,
+    "ptz": true,
     "enabled": true
   },
   {
@@ -41,6 +42,23 @@
     "previewStream": "stream2",
     "resolution": "1920 × 1080",
     "fps": 15,
+    "enabled": true
+  },
+  {
+    "id": "C05",
+    "name": "C 05",
+    "model": "Cozinha",
+    "brand": "WEG",
+    "ip": "192.168.33.166",
+    "onvifPort": 8000,
+    "rtspPort": 5543,
+    "recordStream": "live/channel0",
+    "previewStream": "live/channel1",
+    "resolution": "1920 × 1080",
+    "fps": 15,
+    "ptz": true,
+    "userEnv": "WEG_CAMERA_USER",
+    "passwordEnv": "WEG_CAMERA_PASSWORD",
     "enabled": true
   }
 ]

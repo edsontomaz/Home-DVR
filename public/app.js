@@ -20,7 +20,10 @@ function cameraCard(camera, demo) {
   const badgeClass = demo ? 'live' : 'live off';
   const badgeText = demo ? 'ON' : 'OFF';
   const sigClass = demo ? 'signal' : 'signal off';
-  return `<article class="camera" data-cam-id="${camera.id}"><div class="camera-head"><span class="camera-title">${camera.name} • ${camera.model.replace('Tapo ','')}</span><span class="camera-meta"><i class="${sigClass}">●</i><span>${camera.fps} FPS</span><span>${camera.resolution}</span></span></div><div class="camera-preview ${sceneClass}">${streamImg}<span class="${badgeClass}">${badgeText}</span><div class="camera-actions"><button class="icon-btn" data-action="snapshot" data-name="${camera.name}" title="Capturar imagem">▣</button><button class="icon-btn" data-action="fullscreen" title="Tela cheia">⛶</button></div></div></article>`;
+  const ptzPad = camera.ptz && !demo
+    ? `<div class="ptz-pad"><button class="ptz-btn ptz-up" data-ptz="up" title="Cima">▲</button><button class="ptz-btn ptz-left" data-ptz="left" title="Esquerda">◀</button><button class="ptz-btn ptz-right" data-ptz="right" title="Direita">▶</button><button class="ptz-btn ptz-down" data-ptz="down" title="Baixo">▼</button></div>`
+    : '';
+  return `<article class="camera" data-cam-id="${camera.id}"><div class="camera-head"><span class="camera-title">${camera.name} • ${camera.model.replace('Tapo ','')}</span><span class="camera-meta"><i class="${sigClass}">●</i><span>${camera.fps} FPS</span><span>${camera.resolution}</span></span></div><div class="camera-preview ${sceneClass}">${streamImg}<span class="${badgeClass}">${badgeText}</span>${ptzPad}<div class="camera-actions"><button class="icon-btn" data-action="snapshot" data-name="${camera.name}" title="Capturar imagem">▣</button><button class="icon-btn" data-action="fullscreen" title="Tela cheia">⛶</button></div></div></article>`;
 }
 function setCardOnline(card, online) {
   const badge = card.querySelector('.live');
@@ -39,7 +42,7 @@ function updateOnlineCount() {
 let renderedKey = '';
 function renderStatus(data) {
   state.status=data;
-  const key = `${data.demo}:${data.cameras.map(c => `${c.id}:${c.name}:${c.ip}:${c.enabled}`).join(',')}`;
+  const key = `${data.demo}:${data.cameras.map(c => `${c.id}:${c.name}:${c.ip}:${c.enabled}:${Boolean(c.ptz)}`).join(',')}`;
   if (key !== renderedKey) {
     renderedKey = key;
     $('#cameraGrid').innerHTML=data.cameras.map(c => cameraCard(c, data.demo)).join('');
@@ -66,7 +69,7 @@ function renderStatus(data) {
     updateOnlineCount();
   }
   $('#driveLabel').textContent=data.drive.configured?'rclone configurado':'Configuração pendente';
-  $('#driveState').textContent=data.drive.configured?`Destino: ${data.drive.remote}`:'Instale e configure o rclone no Raspberry Pi.';
+  if ($('#driveState')) $('#driveState').textContent=data.drive.configured?`Destino: ${data.drive.remote}`:'Instale e configure o rclone no Raspberry Pi.';
 }
 async function loadStatus(){try{renderStatus(await request('/api/status'));}catch(e){toast(e.message)}}
 function recordingRow(item){return `<div class="recording-row"><div><strong>${item.cameraId}</strong><br><small>${item.name}</small></div><span>${formatBytes(item.size)}</span><span>${new Date(item.modifiedAt).toLocaleString('pt-BR')}</span><div><button data-play="${encodeURIComponent(item.id)}" data-title="${item.cameraId} — ${item.name}">▶</button> <button class="secondary" data-protect="${encodeURIComponent(item.id)}">${item.protected?'Desproteger':'Proteger'}</button> <button class="secondary" data-upload="${encodeURIComponent(item.id)}">Drive</button> <button class="danger" data-delete="${encodeURIComponent(item.id)}" data-name="${item.name}">Excluir</button></div></div>`}
@@ -99,6 +102,20 @@ async function loadRecordings(){
   }catch(e){toast(e.message)}
 }
 
+function applySidebarState(collapsed) {
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  const btn = $('#sidebarToggle');
+  if (btn) {
+    btn.textContent = collapsed ? '»' : '«';
+    btn.title = collapsed ? 'Expandir menu' : 'Recolher menu';
+  }
+}
+applySidebarState(localStorage.getItem('sidebarCollapsed') === '1');
+$('#sidebarToggle')?.addEventListener('click', () => {
+  const next = !document.body.classList.contains('sidebar-collapsed');
+  localStorage.setItem('sidebarCollapsed', next ? '1' : '0');
+  applySidebarState(next);
+});
 $$('.nav').forEach(button=>button.addEventListener('click',()=>{$$('.nav,.view').forEach(el=>el.classList.remove('active'));button.classList.add('active');$(`#${button.dataset.view}View`).classList.add('active');if(button.dataset.view==='recordings')loadRecordings();if(button.dataset.view==='settings')loadCamerasConfig()}));
 $('#recordingSearch').addEventListener('input',renderRecordings); $('#refreshRecordings').addEventListener('click',loadRecordings);
 function closeVideoModal() {
@@ -116,8 +133,19 @@ $('#videoModal').addEventListener('click', e => { if (e.target.id === 'videoModa
 $('#recordingsList').addEventListener('click',async e=>{const play=e.target.dataset.play,protect=e.target.dataset.protect,upload=e.target.dataset.upload,del=e.target.dataset.delete;try{if(play){const modal=$('#videoModal'),player=$('#videoPlayer');$('#videoTitle').textContent=e.target.dataset.title||'Gravação';player.src=`/api/recordings/${play}/play`;modal.classList.add('open');modal.setAttribute('aria-hidden','false');return}if(protect){const item=state.recordings.find(i=>encodeURIComponent(i.id)===protect);await request(`/api/recordings/${protect}/protect`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({protected:!item.protected})});await loadRecordings();toast('Proteção atualizada.')}if(upload){await request(`/api/recordings/${upload}/upload`,{method:'POST'});toast('Envio adicionado à fila.')}if(del){if(!confirm(`Excluir a gravação "${e.target.dataset.name}"?`))return;await request(`/api/recordings/${del}`,{method:'DELETE'});state.recordings=state.recordings.filter(i=>encodeURIComponent(i.id)!==del);renderRecordings();renderTimeline();toast('Gravação excluída.')}}catch(err){toast(err.message)}});
 $('#driveRecordingsList').addEventListener('click',async e=>{const play=e.target.dataset.drivePlay,del=e.target.dataset.driveDelete;try{if(play){const modal=$('#videoModal'),player=$('#videoPlayer');$('#videoTitle').textContent=e.target.dataset.title||'Google Drive';player.src=`/api/drive/recordings/${play}/play`;modal.classList.add('open');modal.setAttribute('aria-hidden','false');return}if(del){if(!confirm(`Excluir "${e.target.dataset.name}" do Google Drive?`))return;await request(`/api/drive/recordings/${del}`,{method:'DELETE'});state.driveRecordings=state.driveRecordings.filter(i=>encodeURIComponent(i.id)!==del);renderRecordings();renderTimeline();toast('Gravação excluída do Google Drive.')}}catch(err){toast(err.message)}});
 $('#cameraGrid').addEventListener('click', async e => {
-  const btn = e.target.closest('button[data-action]');
+  const ptzBtn = e.target.closest('button[data-ptz]');
   const card = e.target.closest('.camera');
+  if (ptzBtn && card?.dataset.camId) {
+    try {
+      await request(`/api/cameras/${encodeURIComponent(card.dataset.camId)}/ptz`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ direction: ptzBtn.dataset.ptz })
+      });
+    } catch (err) { toast(err.message); }
+    return;
+  }
+  const btn = e.target.closest('button[data-action]');
   if (!btn) {
     if (card?.dataset.camId) selectTimelineCamera(card.dataset.camId);
     return;
@@ -165,6 +193,7 @@ function cameraConfigRow(cam = {}) {
     <label>IP<input data-field="ip" value="${cam.ip || ''}" placeholder="192.168.0.101"></label>
     <label>Resolução<input data-field="resolution" value="${cam.resolution || '1920 × 1080'}" placeholder="1920 × 1080"></label>
     <label>FPS<input data-field="fps" type="number" min="1" max="60" value="${cam.fps || 15}"></label>
+    <label class="cam-cfg-check"><input data-field="ptz" type="checkbox" ${cam.ptz ? 'checked' : ''}> 360°</label>
     <label class="cam-cfg-check"><input data-field="enabled" type="checkbox" ${cam.enabled !== false ? 'checked' : ''}> Ativa</label>
     <button type="button" class="danger" data-remove-cam>Remover</button>
   </div>`;
@@ -190,6 +219,7 @@ $('#saveCamerasBtn').addEventListener('click', async () => {
     ip: row.querySelector('[data-field="ip"]').value.trim(),
     resolution: row.querySelector('[data-field="resolution"]').value.trim(),
     fps: Number(row.querySelector('[data-field="fps"]').value) || 15,
+    ptz: row.querySelector('[data-field="ptz"]').checked,
     enabled: row.querySelector('[data-field="enabled"]').checked
   }));
   try {

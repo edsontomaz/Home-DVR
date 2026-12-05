@@ -15,7 +15,7 @@ if (cliValue('--port')) process.env.PORT = cliValue('--port');
 if (cliValue('--host')) process.env.HOST = cliValue('--host');
 const { settings, loadCameras, saveCameras } = await import('./config.js');
 const { RecorderManager } = await import('./recorder.js');
-const { MotionWatcher } = await import('./onvif.js');
+const { MotionWatcher, ptzMove } = await import('./onvif.js');
 const { listRecordings, protectRecording, deleteRecording, resolveRecording, cleanup } = await import('./storage.js');
 const { systemStatus, rcloneAvailable } = await import('./system.js');
 
@@ -84,13 +84,15 @@ async function api(req, res, url) {
       const id = String(c.id || `cam${idx + 1}`).trim();
       const ip = String(c.ip || '').trim();
       if (!id || !ip) throw new Error('Informe ID e IP para todas as câmeras.');
+      const existing = cameras.find(item => item.id === id) || {};
       return {
+        ...existing,
         id,
         name: String(c.name || id).trim(),
         model: String(c.model || 'Tapo C200').trim(),
         ip,
-        recordStream: String(c.recordStream || 'stream1').trim(),
-        previewStream: String(c.previewStream || 'stream2').trim(),
+        recordStream: String(c.recordStream ?? existing.recordStream ?? 'stream1').trim(),
+        previewStream: String(c.previewStream ?? existing.previewStream ?? 'stream2').trim(),
         resolution: String(c.resolution || '1920 × 1080').trim(),
         fps: Number(c.fps) || 15,
         enabled: c.enabled !== false,
@@ -173,6 +175,15 @@ async function api(req, res, url) {
   if (req.method === 'GET' && match) {
     recorder.streamPreview(decodeURIComponent(match[1]), req, res);
     return true;
+  }
+
+  match = url.pathname.match(/^\/api\/cameras\/([^/]+)\/ptz$/i);
+  if (req.method === 'POST' && match) {
+    const camId = decodeURIComponent(match[1]);
+    const camera = cameras.find(c => c.id === camId && c.enabled);
+    if (!camera) throw new Error('Câmera não encontrada ou desativada.');
+    const data = await body(req);
+    return json(res, 200, await ptzMove(camera, recorder.credentials(camera), data.direction));
   }
 
   match = url.pathname.match(/^\/api\/cameras\/([^/]+)\/(start|stop)$/i);

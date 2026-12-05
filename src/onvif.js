@@ -38,6 +38,50 @@ function parseMotionEvents(xml) {
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const ptzCache = new Map();
+
+async function resolvePtzEndpoint(camera, user, password) {
+  const cached = ptzCache.get(camera.ip);
+  if (cached) return cached;
+  const port = camera.onvifPort || 2020;
+  for (const mediaPath of ['/onvif/media_service', '/onvif/service']) {
+    try {
+      const mediaUrl = `http://${camera.ip}:${port}${mediaPath}`;
+      const action = 'http://www.onvif.org/ver10/media/wsdl/GetProfiles';
+      const xml = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:trt="http://www.onvif.org/ver10/media/wsdl">${wsHeader(user, password, action, mediaUrl)}<s:Body><trt:GetProfiles/></s:Body></s:Envelope>`;
+      const resp = await soapPost(mediaUrl, action, xml, 5000);
+      const token = (resp.match(/Profiles[^>]*token="([^"]+)"/i) || [])[1];
+      if (token) {
+        const ptzUrl = mediaPath === '/onvif/media_service'
+          ? `http://${camera.ip}:${port}/onvif/ptz_service`
+          : `http://${camera.ip}:${port}/onvif/service`;
+        const entry = { token, ptzUrl };
+        ptzCache.set(camera.ip, entry);
+        return entry;
+      }
+    } catch {}
+  }
+  throw new Error('Perfil ONVIF PTZ não encontrado na câmera.');
+}
+
+export async function ptzMove(camera, { user, password }, direction) {
+  const { token, ptzUrl } = await resolvePtzEndpoint(camera, user, password);
+  const stop = async () => {
+    const stopAction = 'http://www.onvif.org/ver20/ptz/wsdl/Stop';
+    const stopXml = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">${wsHeader(user, password, stopAction, ptzUrl)}<s:Body><tptz:Stop><tptz:ProfileToken>${token}</tptz:ProfileToken><tptz:PanTilt>true</tptz:PanTilt><tptz:Zoom>true</tptz:Zoom></tptz:Stop></s:Body></s:Envelope>`;
+    await soapPost(ptzUrl, stopAction, stopXml, 4000).catch(() => {});
+  };
+  if (direction === 'stop') { await stop(); return { ok: true, direction }; }
+
+  const vectors = { left: [-0.5, 0], right: [0.5, 0], up: [0, 0.5], down: [0, -0.5] };
+  const vec = vectors[direction];
+  if (!vec) throw new Error('Direção PTZ inválida.');
+  const moveAction = 'http://www.onvif.org/ver20/ptz/wsdl/ContinuousMove';
+  const moveXml = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema">${wsHeader(user, password, moveAction, ptzUrl)}<s:Body><tptz:ContinuousMove><tptz:ProfileToken>${token}</tptz:ProfileToken><tptz:Velocity><tt:PanTilt x="${vec[0]}" y="${vec[1]}"/></tptz:Velocity></tptz:ContinuousMove></s:Body></s:Envelope>`;
+  await soapPost(ptzUrl, moveAction, moveXml, 5000);
+  setTimeout(stop, 450);
+  return { ok: true, direction };
+}
 
 export class MotionWatcher {
   constructor(settings, cameras, recorder) {
@@ -97,24 +141,26 @@ export class MotionWatcher {
   }
 
   async #watchCamera(camera) {
-    const svcUrl = `http://${camera.ip}:2020/onvif/service`;
+    const onvifPort = camera.onvifPort || 2020;
+    const svcUrl = `http://${camera.ip}:${onvifPort}/onvif/service`;
     const subAction = 'http://www.onvif.org/ver10/events/wsdl/EventPortType/CreatePullPointSubscriptionRequest';
     const pullAction = 'http://www.onvif.org/ver10/events/wsdl/PullPointSubscription/PullMessagesRequest';
     while (this.running) {
       const info = this.states.get(camera.id);
+      const { user, password } = this.recorder.credentials(camera);
       try {
-        const subXml = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tev="http://www.onvif.org/ver10/events/wsdl">${wsHeader(this.settings.user, this.settings.password, subAction, svcUrl)}<s:Body><tev:CreatePullPointSubscription><tev:InitialTerminationTime>PT60S</tev:InitialTerminationTime></tev:CreatePullPointSubscription></s:Body></s:Envelope>`;
+        const subXml = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tev="http://www.onvif.org/ver10/events/wsdl">${wsHeader(user, password, subAction, svcUrl)}<s:Body><tev:CreatePullPointSubscription><tev:InitialTerminationTime>PT60S</tev:InitialTerminationTime></tev:CreatePullPointSubscription></s:Body></s:Envelope>`;
         const subResp = await soapPost(svcUrl, subAction, subXml, 8000);
         const subUrl = (subResp.match(/<[^>]*Address[^>]*>([^<]+)<\/[^>]*Address>/i) || [])[1];
         if (!subUrl) throw new Error('Endereço PullPoint não retornado.');
         if (info.error !== null || !info.connected) {
-          console.log(`[ONVIF] Monitorando movimento em ${camera.id} (${camera.ip}).`);
+          console.log(`[ONVIF] Monitorando movimento em ${camera.id} (${camera.ip}:${onvifPort}).`);
           info.connected = true;
         }
         info.error = null;
 
         while (this.running) {
-          const pullXml = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tev="http://www.onvif.org/ver10/events/wsdl">${wsHeader(this.settings.user, this.settings.password, pullAction, subUrl)}<s:Body><tev:PullMessages><tev:Timeout>PT10S</tev:Timeout><tev:MessageLimit>10</tev:MessageLimit></tev:PullMessages></s:Body></s:Envelope>`;
+          const pullXml = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tev="http://www.onvif.org/ver10/events/wsdl">${wsHeader(user, password, pullAction, subUrl)}<s:Body><tev:PullMessages><tev:Timeout>PT10S</tev:Timeout><tev:MessageLimit>10</tev:MessageLimit></tev:PullMessages></s:Body></s:Envelope>`;
           const pullResp = await soapPost(subUrl, pullAction, pullXml, 15000);
           const motionEvents = parseMotionEvents(pullResp);
           if (motionEvents.length) {

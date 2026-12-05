@@ -9,14 +9,22 @@
 </head>
 <body>
   <aside class="sidebar">
-    <a class="brand" href="#" aria-label="Home DVR"><span class="brand-mark">⌂</span><strong>Home DVR</strong></a>
+    <div class="sidebar-top">
+      <a class="brand" href="#" aria-label="Home DVR"><span class="brand-mark">⌂</span><strong>Home DVR</strong></a>
+      <button type="button" id="sidebarToggle" class="sidebar-toggle" title="Recolher menu">«</button>
+    </div>
     <nav>
-      <button class="nav active" data-view="cameras">▣ <span>Câmeras</span></button>
-      <button class="nav" data-view="recordings">▤ <span>Gravações</span></button>
-      <button class="nav" data-view="drive">☁ <span>Google Drive</span></button>
-      <button class="nav" data-view="settings">⚙ <span>Configurações</span></button>
+      <button class="nav active" data-view="cameras" title="Câmeras">▣ <span>Câmeras</span></button>
+      <button class="nav" data-view="recordings" title="Gravações">▤ <span>Gravações</span></button>
+      <button class="nav" data-view="settings" title="Configurações">⚙ <span>Configurações</span></button>
     </nav>
-    <div class="pi-mini"><span class="pulse"></span><div><strong>Raspberry Pi</strong><small id="piMini">Carregando…</small></div></div>
+    <div class="status-column">
+      <article class="status-card"><div class="status-head"><span>▰</span><h3>Armazenamento</h3></div><strong class="metric" id="diskUsage">—</strong><div class="progress"><i id="diskBar"></i></div><small id="diskFree">Calculando…</small></article>
+      <article class="status-card"><div class="status-head"><span>☁</span><h3>Google Drive</h3></div><strong class="success" id="driveLabel">Verificando…</strong><small id="driveUsage">Calculando…</small></article>
+      <article class="status-card"><div class="status-head"><span>▦</span><h3>Sistema</h3></div><div class="metrics"><span>CPU <b id="cpu">—</b></span><span>RAM <b id="ram">—</b></span><span>TEMP <b id="temp">—</b></span></div></article>
+      <article class="status-card camera-count"><span>▣</span><strong id="cameraCount">0/4 câmeras online</strong></article>
+    </div>
+    <div class="pi-mini"><span class="pulse"></span><div><strong>Sistema</strong><small id="piMini">Carregando…</small></div></div>
   </aside>
 
   <main>
@@ -52,11 +60,9 @@
       </div>
     </section>
 
-    <section id="driveView" class="view"><div class="empty-state panel"><span>☁</span><h2>Google Drive</h2><p>Envie gravações protegidas para sua pasta pessoal usando o rclone.</p><div id="driveState" class="status-pill">Verificando configuração…</div></div></section>
     <section id="settingsView" class="view">
       <div class="settings-grid">
-        <article class="panel"><h2>Gravação</h2><p>Segmentos de 15 minutos, retenção automática e cópia H.264 sem recodificação.</p><button id="startAll">Iniciar todas</button><button class="secondary" id="stopAll">Parar todas</button></article>
-        <article class="panel"><h2>Primeiros passos</h2><ol><li>Copie <code>.env.example</code> para <code>.env</code>.</li><li>Informe usuário e senha da Conta da Câmera.</li><li>Configure os IPs abaixo ou em <code>config/cameras.json</code>.</li><li>Altere <code>DEMO_MODE=false</code>.</li></ol></article>
+        <article class="panel cameras-config-panel"><h2>Gravação</h2><p>Segmentos de 15 minutos, retenção automática e cópia H.264 sem recodificação.</p><button id="startAll">Iniciar todas</button><button class="secondary" id="stopAll">Parar todas</button></article>
         <article class="panel cameras-config-panel">
           <div class="cameras-config-head">
             <div><h2>Configuração de Câmeras</h2><p>Adicione, edite ou desative câmeras sem editar o <code>cameras.json</code> manualmente.</p></div>
@@ -67,12 +73,6 @@
       </div>
     </section>
 
-    <aside class="status-column">
-      <article class="status-card"><div class="status-head"><span>▰</span><h3>Armazenamento local</h3></div><strong class="metric" id="diskUsage">—</strong><div class="progress"><i id="diskBar"></i></div><small id="diskFree">Calculando…</small></article>
-      <article class="status-card"><div class="status-head"><span>☁</span><h3>Google Drive</h3></div><strong class="success" id="driveLabel">Verificando…</strong><small id="driveUsage">Calculando…</small></article>
-      <article class="status-card"><div class="status-head"><span>▦</span><h3>Raspberry Pi</h3></div><div class="metrics"><span>CPU <b id="cpu">—</b></span><span>RAM <b id="ram">—</b></span><span>TEMP <b id="temp">—</b></span></div></article>
-      <article class="status-card camera-count"><span>▣</span><strong id="cameraCount">0/4 câmeras online</strong></article>
-    </aside>
   </main>
   <div id="videoModal" class="video-modal" aria-hidden="true">
     <div class="video-modal-box">

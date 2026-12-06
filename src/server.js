@@ -241,12 +241,16 @@ server.listen(settings.port, settings.host, () => {
   console.log(`Home DVR disponível em http://${settings.host}:${settings.port}`);
   console.log(settings.demo ? 'Modo demonstração ativo.' : `Modo real ativo (gravação: ${settings.recordMode === 'motion' ? 'somente detecção ONVIF' : 'contínua'}).`);
   if (!settings.demo) {
-    if (settings.recordMode === 'motion') motionWatcher.startAll();
-    else recorder.startAll();
+    if (settings.recordMode === 'motion') {
+      recorder.startBuffers();
+      motionWatcher.startAll();
+    } else {
+      recorder.startAll();
+    }
     if (settings.autoUpload) recorder.syncAll();
   }
 });
 
-const shutdown = () => { motionWatcher.stopAll(); recorder.stopAll(); server.close(() => process.exit(0)); };
+const shutdown = () => { motionWatcher.stopAll(); recorder.stopAll(); recorder.stopBuffers(); server.close(() => process.exit(0)); };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

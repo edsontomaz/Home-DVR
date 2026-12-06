@@ -110,6 +110,20 @@ function applySidebarState(collapsed) {
     btn.title = collapsed ? 'Expandir menu' : 'Recolher menu';
   }
 }
+function applyGridCols(cols) {
+  const n = [2, 3, 4].includes(Number(cols)) ? Number(cols) : 2;
+  const grid = $('#cameraGrid');
+  if (grid) grid.style.setProperty('--grid-cols', String(n));
+  $$('#gridColsGroup button').forEach(b => b.classList.toggle('active', Number(b.dataset.cols) === n));
+}
+applyGridCols(localStorage.getItem('cameraGridCols') || 2);
+$('#gridColsGroup')?.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-cols]');
+  if (!btn) return;
+  localStorage.setItem('cameraGridCols', btn.dataset.cols);
+  applyGridCols(btn.dataset.cols);
+  toast(`Grade alterada para ${btn.dataset.cols} colunas.`);
+});
 applySidebarState(localStorage.getItem('sidebarCollapsed') === '1');
 $('#sidebarToggle')?.addEventListener('click', () => {
   const next = !document.body.classList.contains('sidebar-collapsed');
